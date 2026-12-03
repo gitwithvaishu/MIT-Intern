@@ -6,7 +6,7 @@ import os
 app = Flask(__name__)
 
 # ESP32 IP address from Arduino Serial Monitor
-ESP32_URL = "http://10.161.25.85/led"
+ESP32_URL = "http://10.xxx.xx.xx/led"
 
 # Frontend folder path
 FRONTEND_DIR = os.path.join(
