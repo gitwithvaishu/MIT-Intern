@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LED Control System</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #101827;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background: #1e293b;
+            width: 400px;
+            padding: 30px;
+            border-radius: 15px;
+            color: white;
+            box-shadow: 0 5px 25px rgba(0, 0, 0, 0.4);
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 26px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #94a3b8;
+            margin-bottom: 25px;
+        }
+
+        /* WiFi Status */
+
+        .wifi-status {
+            background: #334155;
+            padding: 15px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 25px;
+        }
+
+        .connected {
+            color: #22c55e;
+            font-weight: bold;
+        }
+
+        /* LED Display */
+
+        .led-display {
+            background: #334155;
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        .led-light {
+            width: 75px;
+            height: 75px;
+            margin: auto;
+            border-radius: 50%;
+            background: #808080;
+            box-shadow: none;
+            transition: all 0.3s ease;
+        }
+
+        #ledStatus {
+            margin-top: 18px;
+            font-size: 20px;
+        }
+
+        /* Toggle Control Boxes */
+
+        .control-box {
+            background: #334155;
+            padding: 20px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 18px;
+        }
+
+        .control-box h3 {
+            font-size: 17px;
+        }
+
+        .control-box p {
+            margin-top: 7px;
+            color: #38bdf8;
+            font-weight: bold;
+        }
+
+        /* Toggle Switch */
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 30px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background: #64748b;
+            border-radius: 30px;
+            transition: 0.4s;
+        }
+
+        .slider:before {
+            content: "";
+            position: absolute;
+            height: 22px;
+            width: 22px;
+            left: 4px;
+            bottom: 4px;
+            background: white;
+            border-radius: 50%;
+            transition: 0.4s;
+        }
+
+        input:checked+.slider {
+            background: #22c55e;
+        }
+
+        input:checked+.slider:before {
+            transform: translateX(30px);
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <h1>LED Control System</h1>
+        <p class="subtitle">NodeMCU Wi-Fi Controller</p>
+
+        <!-- WiFi Status -->
+
+        <div class="wifi-status">
+            <span>Wi-Fi Status</span>
+            <span class="connected">● Connected</span>
+        </div>
+
+        <!-- LED Display -->
+
+        <div class="led-display">
+
+            <div id="ledLight" class="led-light"></div>
+
+            <h2 id="ledStatus">LED OFF</h2>
+
+        </div>
+
+        <!-- Toggle 1: LED Color -->
+
+        <div class="control-box">
+
+            <div>
+                <h3>LED Color</h3>
+                <p id="colorText">RED</p>
+            </div>
+
+            <label class="switch">
+                <input type="checkbox" id="colorToggle" onchange="changeColor()">
+                <span class="slider"></span>
+            </label>
+
+        </div>
+
+        <!-- Toggle 2: LED Power -->
+
+        <div class="control-box">
+
+            <div>
+                <h3>LED Power</h3>
+                <p id="powerText">OFF</p>
+            </div>
+
+            <label class="switch">
+                <input type="checkbox" id="powerToggle" onchange="changePower()">
+                <span class="slider"></span>
+            </label>
+
+        </div>
+
+    </div>
+
+
+    <script>
+
+        // Initial LED Values
+
+        let selectedColor = "red";
+        let powerStatus = false;
+
+
+        // Toggle 1: Select LED Color
+
+        function changeColor() {
+
+            let colorToggle =
+                document.getElementById("colorToggle");
+
+            let colorText =
+                document.getElementById("colorText");
+
+            if (colorToggle.checked) {
+
+                selectedColor = "green";
+                colorText.innerText = "GREEN";
+
+            } else {
+
+                selectedColor = "red";
+                colorText.innerText = "RED";
+
+            }
+
+            updateLED();
+        }
+
+
+        // Toggle 2: LED ON / OFF
+
+        function changePower() {
+
+            let powerToggle =
+                document.getElementById("powerToggle");
+
+            let powerText =
+                document.getElementById("powerText");
+
+            powerStatus = powerToggle.checked;
+
+            if (powerStatus) {
+
+                powerText.innerText = "ON";
+
+            } else {
+
+                powerText.innerText = "OFF";
+
+            }
+
+            updateLED();
+        }
+
+        async function sendLEDCommand() {
+            try {
+                const response = await fetch("/api/led", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        color: selectedColor,
+                        power: powerStatus
+                    })
+                });
+
+                const result = await response.json();
+
+                console.log("Server response:", result);
+
+            } catch (error) {
+                console.error("Connection error:", error);
+            }
+        }
+        // Dynamic LED Display Function
+
+
+
+        // Dynamic LED Display Function
+
+        function updateLED() {
+
+            let led = document.getElementById("ledLight");
+            let status = document.getElementById("ledStatus");
+
+            // Power OFF
+            if (!powerStatus) {
+
+                led.style.backgroundColor = "#808080";
+                led.style.boxShadow = "none";
+
+                status.innerText = "LED OFF";
+
+            }
+
+            // Power ON
+            else {
+
+                if (selectedColor === "red") {
+
+                    led.style.backgroundColor = "#ff0000";
+
+                    led.style.boxShadow =
+                        "0 0 15px #ff0000, 0 0 30px #ff0000";
+
+                    status.innerText = "RED LED ON";
+
+                } else {
+
+                    led.style.backgroundColor = "#00ff00";
+
+                    led.style.boxShadow =
+                        "0 0 15px #00ff00, 0 0 30px #00ff00";
+
+                    status.innerText = "GREEN LED ON";
+
+                }
+            }
+
+            // Send updated values to Python Flask
+            sendLEDCommand();
+        }
+
+
+    </script>
+
+</body>
+
+</html>
