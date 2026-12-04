@@ -1,0 +1,799 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Two Motor Robot Control</title>
+
+<style>
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    background: #101827;
+    color: white;
+    min-height: 100vh;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.dashboard {
+    width: 100%;
+    max-width: 700px;
+    background: #1c293b;
+    padding: 25px;
+    border-radius: 16px;
+    box-shadow: 0 10px 35px #0005;
+}
+
+h1 {
+    text-align: center;
+    font-size: 25px;
+    margin-bottom: 8px;
+}
+
+.subtitle {
+    text-align: center;
+    color: #9caec2;
+    margin-bottom: 22px;
+}
+
+.connection {
+    text-align: center;
+    padding: 12px;
+    border-radius: 9px;
+    background: #263b3b;
+    color: #4ade80;
+    margin-bottom: 20px;
+}
+
+.connection.offline {
+    background: #472b32;
+    color: #f87171;
+}
+
+.section {
+    margin-top: 23px;
+}
+
+h2 {
+    font-size: 17px;
+    margin-bottom: 14px;
+}
+
+.status-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.status-card {
+    background: #29384d;
+    padding: 17px;
+    border-radius: 12px;
+    text-align: center;
+}
+
+.status-card p {
+    color: #aab8c9;
+    font-size: 13px;
+    margin-bottom: 8px;
+}
+
+.status-card strong {
+    font-size: 24px;
+    color: #4ade80;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    max-width: 400px;
+    margin: auto;
+}
+
+button {
+    border: none;
+    border-radius: 10px;
+    padding: 15px 10px;
+    background: #35465d;
+    color: white;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+button:active {
+    filter: brightness(1.3);
+}
+
+.grid button {
+    min-height: 65px;
+}
+
+.grid .blank {
+    visibility: hidden;
+}
+
+.grid button.active {
+    background: #15803d;
+}
+
+.stop {
+    background: #dc2626;
+}
+
+.speed-card {
+    background: #29384d;
+    padding: 20px;
+    border-radius: 12px;
+}
+
+.speed-label {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    color: #c4d0df;
+}
+
+input[type="range"] {
+    width: 100%;
+    accent-color: #16a34a;
+    cursor: pointer;
+}
+
+.speed-number {
+    text-align: center;
+    font-size: 30px;
+    color: #4ade80;
+    font-weight: bold;
+    margin-top: 12px;
+}
+
+.speed-presets {
+    display: flex;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+.speed-presets button {
+    flex: 1;
+    padding: 10px;
+}
+
+.actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 17px;
+}
+
+.actions button {
+    flex: 1;
+}
+
+.message {
+    text-align: center;
+    color: #facc15;
+    min-height: 20px;
+    margin-top: 16px;
+    font-size: 13px;
+}
+
+.note {
+    text-align: center;
+    color: #9caec2;
+    font-size: 12px;
+    line-height: 1.5;
+    margin-top: 18px;
+}
+
+@media(max-width: 500px) {
+
+    .dashboard {
+        padding: 18px;
+    }
+
+    .grid button {
+        min-height: 58px;
+        font-size: 12px;
+    }
+
+    h1 {
+        font-size: 21px;
+    }
+}
+
+</style>
+
+</head>
+
+<body>
+
+<main class="dashboard">
+
+    <h1>TWO MOTOR ROBOT CONTROL</h1>
+
+    <p class="subtitle">
+        NodeMCU ESP-12E · L298N Dual H-Bridge
+    </p>
+
+
+    <!-- CONNECTION STATUS -->
+
+    <div id="connection" class="connection">
+        ● Checking NodeMCU connection...
+    </div>
+
+
+    <!-- MOTOR STATUS -->
+
+    <section class="status-grid">
+
+        <div class="status-card">
+
+            <p>LEFT MOTOR</p>
+
+            <strong id="leftStatus">0%</strong>
+
+        </div>
+
+        <div class="status-card">
+
+            <p>RIGHT MOTOR</p>
+
+            <strong id="rightStatus">0%</strong>
+
+        </div>
+
+    </section>
+
+
+    <!-- MOVEMENT CONTROLS -->
+
+    <section class="section">
+
+        <h2>Robot Movement</h2>
+
+        <div class="grid">
+
+            <span class="blank"></span>
+
+            <button id="forwardBtn"
+                onclick="chooseMovement('forward')">
+                ▲ FORWARD
+            </button>
+
+            <span class="blank"></span>
+
+
+            <button id="leftBtn"
+                onclick="chooseMovement('left')">
+                ◀ LEFT
+            </button>
+
+
+            <button class="stop"
+                onclick="stopRobot()">
+                ■ STOP
+            </button>
+
+
+            <button id="rightBtn"
+                onclick="chooseMovement('right')">
+                RIGHT ▶
+            </button>
+
+
+            <span class="blank"></span>
+
+            <button id="backwardBtn"
+                onclick="chooseMovement('backward')">
+                ▼ BACKWARD
+            </button>
+
+            <span class="blank"></span>
+
+        </div>
+
+    </section>
+
+
+    <!-- SPEED CONTROL -->
+
+    <section class="section">
+
+        <h2>Motor Speed Control</h2>
+
+        <div class="speed-card">
+
+            <div class="speed-label">
+
+                <span>Speed</span>
+
+                <span id="speedLabel">40%</span>
+
+            </div>
+
+            <input
+                type="range"
+                id="speedSlider"
+                min="0"
+                max="100"
+                value="40"
+            >
+
+            <div class="speed-number" id="speedNumber">
+                40%
+            </div>
+
+
+            <div class="speed-presets">
+
+                <button onclick="setSpeed(25)">
+                    25%
+                </button>
+
+                <button onclick="setSpeed(40)">
+                    40%
+                </button>
+
+                <button onclick="setSpeed(60)">
+                    60%
+                </button>
+
+                <button onclick="setSpeed(100)">
+                    100%
+                </button>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- ACTIONS -->
+
+    <div class="actions">
+
+        <button onclick="applyMovement()">
+            APPLY SPEED
+        </button>
+
+        <button class="stop" onclick="stopRobot()">
+            STOP BOTH
+        </button>
+
+    </div>
+
+
+    <!-- MESSAGE -->
+
+    <p class="message" id="message">
+        Robot ready.
+    </p>
+
+
+    <p class="note">
+
+        Forward and backward operate both motors
+        in the same direction.
+
+        Left and right use opposite motor directions
+        for pivot turning.
+
+        Press W, A, S, D to move and SPACE to stop.
+
+    </p>
+
+</main>
+
+
+<script>
+
+// ==================================
+// API CONFIGURATION
+// ==================================
+
+const API = "/api";
+
+
+// ==================================
+// MOTOR VARIABLES
+// ==================================
+
+let movement = "stop";
+
+let motorSpeed = 40;
+
+let leftCommand = 0;
+let rightCommand = 0;
+
+let lastCommandAt = 0;
+
+let requestSequence = 0;
+
+
+// ==================================
+// CALCULATE MOTOR SPEEDS
+// ==================================
+
+function getMotorSpeeds() {
+
+    switch (movement) {
+
+        case "forward":
+
+            return [
+                motorSpeed,
+                motorSpeed
+            ];
+
+
+        case "backward":
+
+            return [
+                -motorSpeed,
+                -motorSpeed
+            ];
+
+
+        case "left":
+
+            return [
+                -motorSpeed,
+                motorSpeed
+            ];
+
+
+        case "right":
+
+            return [
+                motorSpeed,
+                -motorSpeed
+            ];
+
+
+        default:
+
+            return [0, 0];
+    }
+}
+
+
+// ==================================
+// UPDATE DASHBOARD
+// ==================================
+
+function updateDisplay() {
+
+    document.getElementById("speedSlider").value =
+        motorSpeed;
+
+    document.getElementById("speedLabel").textContent =
+        motorSpeed + "%";
+
+    document.getElementById("speedNumber").textContent =
+        motorSpeed + "%";
+
+
+    document.getElementById("leftStatus").textContent =
+        (leftCommand > 0 ? "+" : "") +
+        leftCommand + "%";
+
+
+    document.getElementById("rightStatus").textContent =
+        (rightCommand > 0 ? "+" : "") +
+        rightCommand + "%";
+
+
+    const directions = [
+        "forward",
+        "backward",
+        "left",
+        "right"
+    ];
+
+
+    directions.forEach(name => {
+
+        document.getElementById(name + "Btn")
+            .classList.toggle(
+                "active",
+                movement === name
+            );
+
+    });
+
+}
+
+
+// ==================================
+// SEND COMMAND TO FLASK
+// ==================================
+
+async function sendCommand(left, right) {
+
+    const sequence = ++requestSequence;
+
+    lastCommandAt = Date.now();
+
+    leftCommand = left;
+    rightCommand = right;
+
+    updateDisplay();
+
+    try {
+
+        const response = await fetch(API + "/motor", {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+
+                left_speed: left,
+                right_speed: right
+
+            })
+
+        });
+
+
+        const data = await response.json();
+
+        if (!response.ok) {
+
+            throw new Error(
+                data.message || "Command rejected"
+            );
+
+        }
+
+
+        if (sequence === requestSequence) {
+
+            document.getElementById("message").textContent =
+                `Command sent: Left ${left}% | Right ${right}%`;
+
+        }
+
+    }
+
+    catch (error) {
+
+        if (sequence === requestSequence) {
+
+            document.getElementById("message").textContent =
+                "Could not send command to Flask!";
+
+        }
+
+        console.error(error);
+
+    }
+
+}
+
+
+// ==================================
+// MOVEMENT CONTROL
+// ==================================
+
+function chooseMovement(direction) {
+
+    movement = direction;
+
+    const [left, right] = getMotorSpeeds();
+
+    sendCommand(left, right);
+
+}
+
+
+// ==================================
+// STOP ROBOT
+// ==================================
+
+function stopRobot() {
+
+    movement = "stop";
+
+    sendCommand(0, 0);
+
+}
+
+
+// ==================================
+// APPLY CURRENT SPEED
+// ==================================
+
+function applyMovement() {
+
+    if (movement === "stop") {
+
+        document.getElementById("message").textContent =
+            "Choose a movement direction first.";
+
+        return;
+
+    }
+
+    const [left, right] = getMotorSpeeds();
+
+    sendCommand(left, right);
+
+}
+
+
+// ==================================
+// SPEED CONTROL
+// ==================================
+
+function setSpeed(value) {
+
+    motorSpeed = Number(value);
+
+    updateDisplay();
+
+    if (movement !== "stop") {
+
+        applyMovement();
+
+    }
+
+}
+
+
+document.getElementById("speedSlider")
+    .addEventListener("input", event => {
+
+        setSpeed(event.target.value);
+
+    });
+
+
+// ==================================
+// KEYBOARD CONTROL
+// ==================================
+
+document.addEventListener("keydown", event => {
+
+    if (
+        event.target.tagName === "INPUT" ||
+        event.repeat
+    ) {
+        return;
+    }
+
+    switch (event.key.toLowerCase()) {
+
+        case "w":
+            chooseMovement("forward");
+            break;
+
+        case "s":
+            chooseMovement("backward");
+            break;
+
+        case "a":
+            chooseMovement("left");
+            break;
+
+        case "d":
+            chooseMovement("right");
+            break;
+
+        case " ":
+            event.preventDefault();
+            stopRobot();
+            break;
+
+    }
+
+});
+
+
+// ==================================
+// CHECK NODEMCU CONNECTION
+// ==================================
+
+async function checkStatus() {
+
+    try {
+
+        const response = await fetch(
+            API + "/status",
+            { cache: "no-store" }
+        );
+
+        if (!response.ok) {
+
+            throw new Error("Status request failed");
+
+        }
+
+        const data = await response.json();
+
+        const connection =
+            document.getElementById("connection");
+
+
+        if (data.wifi_connected) {
+
+            connection.textContent =
+                "● NodeMCU Connected";
+
+            connection.classList.remove("offline");
+
+        }
+
+        else {
+
+            connection.textContent =
+                "● NodeMCU Disconnected";
+
+            connection.classList.add("offline");
+
+        }
+
+
+        // Update speeds when no recent local command
+        if (Date.now() - lastCommandAt > 1200) {
+
+            leftCommand =
+                Number(data.left_speed) || 0;
+
+            rightCommand =
+                Number(data.right_speed) || 0;
+
+            updateDisplay();
+
+        }
+
+    }
+
+    catch (error) {
+
+        const connection =
+            document.getElementById("connection");
+
+        connection.textContent =
+            "● Flask Server Unavailable";
+
+        connection.classList.add("offline");
+
+    }
+
+}
+
+
+// ==================================
+// INITIALIZE
+// ==================================
+
+updateDisplay();
+
+checkStatus();
+
+setInterval(checkStatus, 2000);
+
+</script>
+
+</body>
+</html>
