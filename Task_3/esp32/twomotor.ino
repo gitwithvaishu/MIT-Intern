@@ -2,64 +2,105 @@
 #include <ESP8266WiFi.h>
 #include <ESP8266HTTPClient.h>
 #include <WiFiClient.h>
+#include <ArduinoJson.h>
 
-// ==================================
-// WIFI CONFIGURATION
-// ==================================
 
-const char* WIFI_SSID = "Ashini";
-const char* WIFI_PASSWORD = "ASHINI@2006";
+const char* WIFI_SSID = "";
+const char* WIFI_PASSWORD = "";
 
-// Computer running Flask
-const char* SERVER_IP = "10.121.246.82";
+const char* SERVER_IP = "";
 const int SERVER_PORT = 5000;
 
-String serverURL =
-    "http://" + String(SERVER_IP) +
-    ":" + String(SERVER_PORT) +
-    "/api/command";
+String serverURL = "http://" + String(SERVER_IP) + ":" + String(SERVER_PORT) + "/command";
 
 
-// ==================================
-// L298N PIN CONFIGURATION
-// NODEMCU ESP-12E
-// ==================================
-
-// LEFT MOTOR
-#define ENA D5
+// Motor A
 #define IN1 D1
 #define IN2 D2
+#define ENA D7
 
-// RIGHT MOTOR
-#define ENB D6
-#define IN3 D7
-#define IN4 D0
-
-
-// ==================================
-// MOTOR VARIABLES
-// ==================================
-
-int leftSpeed = 0;
-int rightSpeed = 0;
-
-unsigned long lastPollTime = 0;
-unsigned long lastValidCommandTime = 0;
-unsigned long lastWiFiRetryTime = 0;
-
-const unsigned long POLL_INTERVAL = 300;
-const unsigned long COMMAND_TIMEOUT = 3000;
-const unsigned long WIFI_RETRY_INTERVAL = 5000;
+// Motor B
+#define IN3 D5
+#define IN4 D6
+#define ENB D0
 
 
-// ==================================
-// STOP BOTH MOTORS
-// ==================================
+
+int motorSpeedA = 70;
+int motorSpeedB = 70;
+
+String currentDirection = "stop";
+
+
+const unsigned long COMMAND_TIMEOUT = 1500;
+
+unsigned long lastCommandTime = 0;
+
+
+
+void setMotorSpeed(int speedA, int speedB) {
+
+    speedA = constrain(speedA, 0, 100);
+    speedB = constrain(speedB, 0, 100);
+
+    int pwmA = map(speedA, 0, 100, 0, 1023);
+    int pwmB = map(speedB, 0, 100, 0, 1023);
+
+    analogWrite(ENA, pwmA);
+    analogWrite(ENB, pwmB);
+
+    Serial.print("Motor A: ");
+    Serial.print(speedA);
+
+    Serial.print("% | Motor B: ");
+    Serial.print(speedB);
+
+    Serial.println("%");
+}
+
+
+
+void moveForward() {
+
+    digitalWrite(IN1, HIGH);
+    digitalWrite(IN2, LOW);
+
+    digitalWrite(IN3, HIGH);
+    digitalWrite(IN4, LOW);
+
+}
+
+void moveBackward() {
+
+    digitalWrite(IN1, LOW);
+    digitalWrite(IN2, HIGH);
+
+    digitalWrite(IN3, LOW);
+    digitalWrite(IN4, HIGH);
+
+}
+
+void turnLeft() {
+
+    digitalWrite(IN1, LOW);
+    digitalWrite(IN2, HIGH);
+
+    digitalWrite(IN3, HIGH);
+    digitalWrite(IN4, LOW);
+
+}
+
+void turnRight() {
+
+    digitalWrite(IN1, HIGH);
+    digitalWrite(IN2, LOW);
+
+    digitalWrite(IN3, LOW);
+    digitalWrite(IN4, HIGH);
+
+}
 
 void stopMotors() {
-
-    analogWrite(ENA, 0);
-    analogWrite(ENB, 0);
 
     digitalWrite(IN1, LOW);
     digitalWrite(IN2, LOW);
@@ -67,370 +108,220 @@ void stopMotors() {
     digitalWrite(IN3, LOW);
     digitalWrite(IN4, LOW);
 
-    leftSpeed = 0;
-    rightSpeed = 0;
+    analogWrite(ENA, 0);
+    analogWrite(ENB, 0);
 
-    Serial.println("BOTH MOTORS STOPPED");
 }
 
 
-// ==================================
-// CONTROL ONE MOTOR
-// ==================================
 
-void setOneMotor(
-    int enablePin,
-    int input1,
-    int input2,
-    int speedValue
+void processMotorCommand(
+    String direction,
+    int speedA,
+    int speedB
 ) {
 
-    speedValue = constrain(speedValue, -100, 100);
+    motorSpeedA = constrain(speedA, 0, 100);
+    motorSpeedB = constrain(speedB, 0, 100);
 
-    // STOP
-    if (speedValue == 0) {
+    currentDirection = direction;
 
-        analogWrite(enablePin, 0);
+    if (direction == "forward") {
 
-        digitalWrite(input1, LOW);
-        digitalWrite(input2, LOW);
+        moveForward();
 
-        return;
     }
 
-    // Convert percentage to PWM
-    int pwmValue = map(
-        abs(speedValue),
-        0,
-        100,
-        0,
-        1023
-    );
+    else if (direction == "backward") {
 
-    // Disable before direction change
-    analogWrite(enablePin, 0);
+        moveBackward();
 
-    // FORWARD
-    if (speedValue > 0) {
-
-        digitalWrite(input1, HIGH);
-        digitalWrite(input2, LOW);
     }
 
-    // BACKWARD
+    else if (direction == "left") {
+
+        turnLeft();
+
+    }
+
+    else if (direction == "right") {
+
+        turnRight();
+
+    }
+
     else {
 
-        digitalWrite(input1, LOW);
-        digitalWrite(input2, HIGH);
-    }
+        stopMotors();
 
-    // Apply PWM speed
-    analogWrite(enablePin, pwmValue);
-}
+        Serial.println("STOP");
 
-
-// ==================================
-// CONTROL BOTH MOTORS
-// ==================================
-
-void setMotors(int left, int right) {
-
-    left = constrain(left, -100, 100);
-    right = constrain(right, -100, 100);
-
-    setOneMotor(ENA, IN1, IN2, left);
-
-    setOneMotor(ENB, IN3, IN4, right);
-
-    leftSpeed = left;
-    rightSpeed = right;
-
-    Serial.println();
-    Serial.println("======= MOTOR STATUS =======");
-
-    Serial.print("Left Motor: ");
-    Serial.print(leftSpeed);
-    Serial.println("%");
-
-    Serial.print("Right Motor: ");
-    Serial.print(rightSpeed);
-    Serial.println("%");
-
-    Serial.println("============================");
-}
-
-
-// ==================================
-// VALIDATE SPEED
-// ==================================
-
-bool parseSpeed(String value, int &result) {
-
-    value.trim();
-
-    if (value.length() == 0) {
-        return false;
-    }
-
-    int startIndex = 0;
-
-    if (value[0] == '-' || value[0] == '+') {
-        startIndex = 1;
-    }
-
-    if (startIndex == value.length()) {
-        return false;
-    }
-
-    for (int i = startIndex; i < value.length(); i++) {
-
-        if (!isDigit(value[i])) {
-            return false;
-        }
-    }
-
-    result = value.toInt();
-
-    return result >= -100 && result <= 100;
-}
-
-
-// ==================================
-// WIFI CONNECTION
-// ==================================
-
-void connectWiFi() {
-
-    WiFi.mode(WIFI_STA);
-    WiFi.setAutoReconnect(true);
-
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-
-    Serial.print("Connecting to WiFi");
-
-    unsigned long startTime = millis();
-
-    while (
-        WiFi.status() != WL_CONNECTED &&
-        millis() - startTime < 15000
-    ) {
-
-        delay(500);
-        Serial.print(".");
-    }
-
-    Serial.println();
-
-    if (WiFi.status() == WL_CONNECTED) {
-
-        Serial.println("WiFi Connected!");
-
-        Serial.print("NodeMCU IP: ");
-        Serial.println(WiFi.localIP());
-
-        Serial.print("Flask Server: ");
-        Serial.println(serverURL);
-
-    } else {
-
-        Serial.println("WiFi Connection Failed!");
-    }
-}
-
-
-// ==================================
-// FETCH COMMAND FROM FLASK
-// ==================================
-
-void fetchMotorCommand() {
-
-    if (WiFi.status() != WL_CONNECTED) {
         return;
+
     }
 
-    WiFiClient client;
-    HTTPClient http;
+    
+    setMotorSpeed(motorSpeedA, motorSpeedB);
 
-    http.setTimeout(1500);
+    Serial.print("Direction: ");
+    Serial.println(direction);
 
-    if (!http.begin(client, serverURL)) {
-
-        Serial.println("HTTP begin failed");
-        return;
-    }
-
-    int httpCode = http.GET();
-
-    if (httpCode == HTTP_CODE_OK) {
-
-        String response = http.getString();
-
-        response.trim();
-
-        Serial.print("Server response: ");
-        Serial.println(response);
-
-        // Expected format: leftSpeed,rightSpeed
-        // Examples: 40,40
-        //           -40,-40
-        //           -40,40
-        //           40,-40
-        //           0,0
-
-        int separator = response.indexOf(',');
-
-        if (separator > 0) {
-
-            String leftText =
-                response.substring(0, separator);
-
-            String rightText =
-                response.substring(separator + 1);
-
-            int receivedLeft;
-            int receivedRight;
-
-            bool validLeft = parseSpeed(
-                leftText,
-                receivedLeft
-            );
-
-            bool validRight = parseSpeed(
-                rightText,
-                receivedRight
-            );
-
-            if (validLeft && validRight) {
-
-                setMotors(
-                    receivedLeft,
-                    receivedRight
-                );
-
-                lastValidCommandTime = millis();
-
-            } else {
-
-                Serial.println("Invalid motor speed!");
-            }
-
-        } else {
-
-            Serial.println("Invalid response format!");
-        }
-
-    } else {
-
-        Serial.print("HTTP Error Code: ");
-        Serial.println(httpCode);
-
-        Serial.println(http.errorToString(httpCode));
-    }
-
-    http.end();
 }
 
 
-// ==================================
-// SETUP
-// ==================================
 
-void setup() {
-
-    Serial.begin(9600);
-
-    // Configure motor pins
-    pinMode(ENA, OUTPUT);
-    pinMode(IN1, OUTPUT);
-    pinMode(IN2, OUTPUT);
-
-    pinMode(ENB, OUTPUT);
-    pinMode(IN3, OUTPUT);
-    pinMode(IN4, OUTPUT);
-
-    // ESP8266 PWM configuration
-    analogWriteRange(1023);
-    analogWriteFreq(1000);
-
-    // Start with motors stopped
-    stopMotors();
-
-    // Connect WiFi
-    connectWiFi();
-
-    lastValidCommandTime = millis();
-    lastWiFiRetryTime = millis();
-
-    Serial.println();
-    Serial.println("==============================");
-    Serial.println("TWO MOTOR ROBOT READY");
-    Serial.println("==============================");
-}
-
-
-// ==================================
-// MAIN LOOP
-// ==================================
-
-void loop() {
-
-    unsigned long now = millis();
-
-    // ==================================
-    // WIFI RECONNECTION
-    // ==================================
+void getMotorCommand() {
 
     if (WiFi.status() != WL_CONNECTED) {
 
         stopMotors();
 
-        if (
-            now - lastWiFiRetryTime >=
-            WIFI_RETRY_INTERVAL
-        ) {
+        return;
 
-            lastWiFiRetryTime = now;
+    }
 
-            Serial.println("WiFi disconnected!");
-            Serial.println("Reconnecting...");
+    WiFiClient client;
+    HTTPClient http;
 
-            connectWiFi();
+    http.setTimeout(1000);
 
-            lastValidCommandTime = millis();
+    if (http.begin(client, serverURL)) {
+
+        int httpCode = http.GET();
+
+        if (httpCode == HTTP_CODE_OK) {
+
+            String response = http.getString();
+
+            Serial.println(response);
+
+            JsonDocument doc;
+
+            DeserializationError error =
+                deserializeJson(doc, response);
+
+            if (!error) {
+
+                String direction =
+                    doc["direction"] | "stop";
+
+                int speedA =
+                    doc["speedA"] | 70;
+
+                int speedB =
+                    doc["speedB"] | 70;
+
+                lastCommandTime = millis();
+
+                processMotorCommand(
+                    direction,
+                    speedA,
+                    speedB
+                );
+
+            }
+
+            else {
+
+                Serial.println("JSON Parsing Failed");
+
+                stopMotors();
+
+            }
+
         }
 
-        return;
-    }
+        else {
 
-
-    // ==================================
-    // POLL FLASK SERVER
-    // ==================================
-
-    if (now - lastPollTime >= POLL_INTERVAL) {
-
-        lastPollTime = now;
-
-        fetchMotorCommand();
-    }
-
-
-    // ==================================
-    // SAFETY TIMEOUT
-    // ==================================
-
-    if (
-        millis() - lastValidCommandTime >
-        COMMAND_TIMEOUT
-    ) {
-
-        if (leftSpeed != 0 || rightSpeed != 0) {
-
-            Serial.println("SERVER TIMEOUT!");
-
-            Serial.println("Stopping motors.");
+            Serial.println("HTTP Error");
 
             stopMotors();
+
         }
+
+        http.end();
+
     }
+
+    else {
+
+        Serial.println("Connection Failed");
+
+        stopMotors();
+
+    }
+
+}
+
+
+void connectWiFi() {
+
+    WiFi.mode(WIFI_STA);
+
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+
+    Serial.print("Connecting to WiFi");
+
+    while (WiFi.status() != WL_CONNECTED) {
+
+        stopMotors();
+
+        delay(500);
+
+        Serial.print(".");
+
+    }
+
+    Serial.println();
+
+    Serial.println("WiFi Connected!");
+
+    Serial.print("ESP8266 IP: ");
+
+    Serial.println(WiFi.localIP());
+
+}
+
+
+
+void setup() {
+
+    Serial.begin(115200);
+
+    pinMode(IN1, OUTPUT);
+    pinMode(IN2, OUTPUT);
+
+    pinMode(IN3, OUTPUT);
+    pinMode(IN4, OUTPUT);
+
+    pinMode(ENA, OUTPUT);
+    pinMode(ENB, OUTPUT);
+
+    analogWriteRange(1023);
+    analogWriteFreq(1000);
+
+    stopMotors();
+
+    connectWiFi();
+
+    lastCommandTime = millis();
+
+    Serial.println("Robot Ready!");
+
+}
+
+
+
+void loop() {
+
+    getMotorCommand();
+
+    if (millis() - lastCommandTime > COMMAND_TIMEOUT) {
+
+        stopMotors();
+
+    }
+
+    delay(150);
+
 }
