@@ -55,7 +55,7 @@ After uploading the images to this `Task_2` folder with the filenames below, the
 
 | Red LED selected | Green LED selected |
 | --- | --- |
-| ![Hardware with the red LED selected](./project-red.jpg) | ![Hardware with the green LED selected](./project-green.jpg) |
+| ![Hardware with the red LED selected](./project-red.jpeg) | ![Hardware with the green LED selected](./project-green.jpeg) |
 
 **Web interface**
 
