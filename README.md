@@ -266,7 +266,7 @@ This repository is collaboratively maintained by the internship team.
 | Ash | [@Ash-Misty](https://github.com/Ash-Misty) |
 | Vaishnavi P | [@gitwithvaishu](https://github.com/gitwithvaishu) |
 | Nishasri A | [@Nishasri10](https://github.com/Nishasri10) |
-| Santhiya S | [@Santhi-ya]((https://github.com/Santhi-ya) |
+| Santhiya S | [@Santhi-ya](https://github.com/Santhi-ya) |
 | Snow Selva Rafika | [@Rafika05](https://github.com/Rafika05) |
 
 Contributions are made through collaborative development, task implementation, code improvements, documentation, commits, and pull requests.
