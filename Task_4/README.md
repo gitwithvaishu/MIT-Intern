@@ -70,15 +70,15 @@ Upload the images into the `Task_4` folder using these filenames:
 
 ### Robot hardware — view 1
 
-![Robot chassis, battery pack, NodeMCU, and motor driver](./robot-hardware-1.jpg)
+![Robot chassis, battery pack, NodeMCU, and motor driver](./robot-hardware-1.jpeg)
 
 ### Robot hardware — view 2
 
-![Robot wiring and motor driver from another angle](./robot-hardware-2.jpg)
+![Robot wiring and motor driver from another angle](./robot-hardware-2.jpeg)
 
 ### Flutter mobile controller
 
-![Flutter robot controller with joystick, speed slider, and Quick Stop](./mobile-controller.png)
+![Flutter robot controller with joystick, speed slider, and Quick Stop](./mobile-controller.jpeg)
 
 ## System architecture
 

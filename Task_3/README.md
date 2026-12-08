@@ -68,7 +68,7 @@ Use a motor supply within the ratings of the motors and driver. **Do not power t
 
 ### Robot hardware
 
-![Two-motor robot with NodeMCU, L298N driver, motors, and wiring](assets/robot-setup.jpg)
+![Two-motor robot with NodeMCU, L298N driver, motors, and wiring](assets/robot-setup.jpeg)
 
 ### Movement controls
 
