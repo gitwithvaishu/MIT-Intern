@@ -5,22 +5,23 @@ from datetime import datetime
 import threading
 import time
 
-# ==================================
+# ==========================================
 # APPLICATION CONFIGURATION
-# ==================================
+# ==========================================
 
 BASE_DIR = Path(__file__).resolve().parent
 FRONTEND_DIR = BASE_DIR.parent / "frontend"
 
 app = Flask(__name__)
 
-# ==================================
+# ==========================================
 # MOTOR STATE
-# ==================================
+# ==========================================
 
 motor = {
-    "left_speed": 0,
-    "right_speed": 0,
+    "direction": "stop",
+    "speedA": 70,
+    "speedB": 70,
     "last_seen": None
 }
 
@@ -28,23 +29,27 @@ motor_lock = threading.Lock()
 
 NODEMCU_TIMEOUT = 5
 
+VALID_DIRECTIONS = {
+    "forward",
+    "backward",
+    "left",
+    "right",
+    "stop"
+}
 
-# ==================================
+
+# ==========================================
 # FRONTEND
-# ==================================
+# ==========================================
 
 @app.route("/")
 def home():
-
-    return send_from_directory(
-        FRONTEND_DIR,
-        "index.html"
-    )
+    return send_from_directory(FRONTEND_DIR, "index.html")
 
 
-# ==================================
-# RECEIVE MOTOR COMMAND
-# ==================================
+# ==========================================
+# RECEIVE COMMAND FROM FRONTEND
+# ==========================================
 
 @app.route("/api/motor", methods=["POST"])
 def receive_motor_command():
@@ -52,103 +57,131 @@ def receive_motor_command():
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
-
         return jsonify({
             "success": False,
             "message": "Invalid JSON request"
         }), 400
 
-    left = data.get("left_speed")
-    right = data.get("right_speed")
+    direction = data.get("direction")
+    speedA = data.get("speedA")
+    speedB = data.get("speedB")
 
+    # Validate direction
+    if not isinstance(direction, str):
+        return jsonify({
+            "success": False,
+            "message": "Direction must be a string"
+        }), 400
+
+    direction = direction.lower()
+
+    if direction not in VALID_DIRECTIONS:
+        return jsonify({
+            "success": False,
+            "message": "Invalid direction"
+        }), 400
+
+    # Validate motor speeds
     for name, value in (
-        ("left_speed", left),
-        ("right_speed", right)
+        ("speedA", speedA),
+        ("speedB", speedB)
     ):
 
-        if isinstance(value, bool) or not isinstance(
-            value, (int, float)
-        ):
-
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
             return jsonify({
                 "success": False,
                 "message": f"{name} must be a number"
             }), 400
 
         if not float(value).is_integer():
-
             return jsonify({
                 "success": False,
                 "message": f"{name} must be a whole number"
             }), 400
 
-        if not -100 <= value <= 100:
-
+        if not 0 <= value <= 100:
             return jsonify({
                 "success": False,
-                "message": f"{name} must be between -100 and 100"
+                "message": f"{name} must be between 0 and 100"
             }), 400
 
-    left = int(left)
-    right = int(right)
+    speedA = int(speedA)
+    speedB = int(speedB)
 
+    # Stop means both motors stop
+    if direction == "stop":
+        speedA = 0
+        speedB = 0
+
+    # Update motor state
     with motor_lock:
 
-        motor["left_speed"] = left
-        motor["right_speed"] = right
+        motor["direction"] = direction
+        motor["speedA"] = speedA
+        motor["speedB"] = speedB
 
     print("\n========== MOTOR COMMAND ==========")
-
-    print(f"Left Motor : {left}%")
-    print(f"Right Motor: {right}%")
-    print(f"Time       : {datetime.now()}")
-
+    print(f"Direction : {direction}")
+    print(f"Motor A   : {speedA}%")
+    print(f"Motor B   : {speedB}%")
+    print(f"Time      : {datetime.now()}")
     print("===================================")
 
     return jsonify({
         "success": True,
         "message": "Motor command updated",
-        "left_speed": left,
-        "right_speed": right
+        "direction": direction,
+        "speedA": speedA,
+        "speedB": speedB
     })
 
 
-# ==================================
-# SEND COMMAND TO NODEMCU
-# ==================================
+# ==========================================
+# SEND JSON COMMAND TO NODEMCU
+# ==========================================
 
+@app.route("/command", methods=["GET"])
 @app.route("/api/command", methods=["GET"])
 def send_motor_command():
 
     with motor_lock:
 
-        left = motor["left_speed"]
-        right = motor["right_speed"]
+        direction = motor["direction"]
+        speedA = motor["speedA"]
+        speedB = motor["speedB"]
 
+        # Record successful NodeMCU polling
         motor["last_seen"] = time.time()
 
-    command = f"{left},{right}"
+    response = {
+        "direction": direction,
+        "speedA": speedA,
+        "speedB": speedB
+    }
 
-    print(f"[NODEMCU] Command: {command}")
+    print(
+        f"[NODEMCU] {direction} | "
+        f"A: {speedA}% | B: {speedB}%"
+    )
 
-    return command, 200, {
-        "Content-Type": "text/plain",
-        "Cache-Control": "no-store"
+    return jsonify(response), 200, {
+        "Cache-Control": "no-store",
+        "Pragma": "no-cache"
     }
 
 
-# ==================================
+# ==========================================
 # FRONTEND STATUS
-# ==================================
+# ==========================================
 
 @app.route("/api/status", methods=["GET"])
 def status():
 
     with motor_lock:
 
-        left = motor["left_speed"]
-        right = motor["right_speed"]
-
+        direction = motor["direction"]
+        speedA = motor["speedA"]
+        speedB = motor["speedB"]
         last_seen = motor["last_seen"]
 
     connected = (
@@ -157,40 +190,44 @@ def status():
     )
 
     return jsonify({
-        "wifi_connected": connected,
-        "left_speed": left,
-        "right_speed": right
+        "server_connected": True,
+        "nodemcu_connected": connected,
+        "direction": direction,
+        "speedA": speedA,
+        "speedB": speedB
     })
 
 
-# ==================================
+# ==========================================
 # HEALTH CHECK
-# ==================================
+# ==========================================
 
 @app.route("/health", methods=["GET"])
 def health():
 
     return jsonify({
         "server": "running",
-        "message": "Two motor Flask backend is working"
+        "message": "Two Motor Robot Backend Working"
     })
 
 
-# ==================================
+# ==========================================
 # START SERVER
-# ==================================
+# ==========================================
 
 if __name__ == "__main__":
 
-    print("\n====================================")
-    print("       TWO MOTOR CONTROL SERVER")
-    print("====================================")
+    print("\n======================================")
+    print("       TWO MOTOR ROBOT SERVER")
+    print("======================================")
 
-    print("Website : http://127.0.0.1:5000")
-    print("Motor   : /api/motor")
-    print("Command : /api/command")
-    print("Status  : /api/status")
-    print("====================================\n")
+    print("Frontend : http://127.0.0.1:5000")
+    print("Motor API: /api/motor")
+    print("Command  : /command")
+    print("Status   : /api/status")
+    print("Health   : /health")
+
+    print("======================================\n")
 
     app.run(
         host="0.0.0.0",

@@ -123,7 +123,7 @@ button:active {
     min-height: 65px;
 }
 
-.grid .blank {
+.blank {
     visibility: hidden;
 }
 
@@ -141,6 +141,12 @@ button:active {
     border-radius: 12px;
 }
 
+.motor-title {
+    color: #4ade80;
+    margin-bottom: 14px;
+    font-weight: bold;
+}
+
 .speed-label {
     display: flex;
     justify-content: space-between;
@@ -156,10 +162,10 @@ input[type="range"] {
 
 .speed-number {
     text-align: center;
-    font-size: 30px;
+    font-size: 25px;
     color: #4ade80;
     font-weight: bold;
-    margin-top: 12px;
+    margin-top: 10px;
 }
 
 .speed-presets {
@@ -171,6 +177,15 @@ input[type="range"] {
 .speed-presets button {
     flex: 1;
     padding: 10px;
+    font-size: 13px;
+}
+
+.motor-speed {
+    margin-bottom: 22px;
+}
+
+.motor-speed:last-child {
+    margin-bottom: 0;
 }
 
 .actions {
@@ -195,7 +210,7 @@ input[type="range"] {
     text-align: center;
     color: #9caec2;
     font-size: 12px;
-    line-height: 1.5;
+    line-height: 1.7;
     margin-top: 18px;
 }
 
@@ -213,6 +228,10 @@ input[type="range"] {
     h1 {
         font-size: 21px;
     }
+
+    .speed-presets {
+        flex-wrap: wrap;
+    }
 }
 
 </style>
@@ -229,38 +248,29 @@ input[type="range"] {
         NodeMCU ESP-12E · L298N Dual H-Bridge
     </p>
 
+    <!-- CONNECTION -->
 
-    <!-- CONNECTION STATUS -->
-
-    <div id="connection" class="connection">
+    <div id="connection" class="connection offline">
         ● Checking NodeMCU connection...
     </div>
-
 
     <!-- MOTOR STATUS -->
 
     <section class="status-grid">
 
         <div class="status-card">
-
-            <p>LEFT MOTOR</p>
-
-            <strong id="leftStatus">0%</strong>
-
+            <p>MOTOR A</p>
+            <strong id="motorAStatus">70%</strong>
         </div>
 
         <div class="status-card">
-
-            <p>RIGHT MOTOR</p>
-
-            <strong id="rightStatus">0%</strong>
-
+            <p>MOTOR B</p>
+            <strong id="motorBStatus">70%</strong>
         </div>
 
     </section>
 
-
-    <!-- MOVEMENT CONTROLS -->
+    <!-- MOVEMENT -->
 
     <section class="section">
 
@@ -277,24 +287,20 @@ input[type="range"] {
 
             <span class="blank"></span>
 
-
             <button id="leftBtn"
                 onclick="chooseMovement('left')">
                 ◀ LEFT
             </button>
-
 
             <button class="stop"
                 onclick="stopRobot()">
                 ■ STOP
             </button>
 
-
             <button id="rightBtn"
                 onclick="chooseMovement('right')">
                 RIGHT ▶
             </button>
-
 
             <span class="blank"></span>
 
@@ -309,51 +315,85 @@ input[type="range"] {
 
     </section>
 
-
     <!-- SPEED CONTROL -->
 
     <section class="section">
 
-        <h2>Motor Speed Control</h2>
+        <h2>Independent Motor Speed Control</h2>
 
         <div class="speed-card">
 
-            <div class="speed-label">
+            <!-- MOTOR A -->
 
-                <span>Speed</span>
+            <div class="motor-speed">
 
-                <span id="speedLabel">40%</span>
+                <div class="motor-title">
+                    MOTOR A
+                </div>
+
+                <div class="speed-label">
+                    <span>Speed A</span>
+                    <span id="speedALabel">70%</span>
+                </div>
+
+                <input
+                    type="range"
+                    id="speedASlider"
+                    min="0"
+                    max="100"
+                    value="70"
+                >
+
+                <div class="speed-number" id="speedANumber">
+                    70%
+                </div>
 
             </div>
 
-            <input
-                type="range"
-                id="speedSlider"
-                min="0"
-                max="100"
-                value="40"
-            >
+            <!-- MOTOR B -->
 
-            <div class="speed-number" id="speedNumber">
-                40%
+            <div class="motor-speed">
+
+                <div class="motor-title">
+                    MOTOR B
+                </div>
+
+                <div class="speed-label">
+                    <span>Speed B</span>
+                    <span id="speedBLabel">70%</span>
+                </div>
+
+                <input
+                    type="range"
+                    id="speedBSlider"
+                    min="0"
+                    max="100"
+                    value="70"
+                >
+
+                <div class="speed-number" id="speedBNumber">
+                    70%
+                </div>
+
             </div>
 
+            <!-- SPEED PRESETS -->
 
             <div class="speed-presets">
 
-                <button onclick="setSpeed(25)">
+                <button onclick="setBothSpeeds(25)">
                     25%
                 </button>
 
-                <button onclick="setSpeed(40)">
+                <button onclick="setBothSpeeds(40)">
                     40%
                 </button>
 
-                <button onclick="setSpeed(60)">
+                <button onclick="setBothSpeeds(60)">
                     60%
                 </button>
 
-                <button onclick="setSpeed(100)">
+                <button onclick="setBothSpeeds(100)">
                     100%
                 </button>
 
@@ -362,7 +402,6 @@ input[type="range"] {
         </div>
 
     </section>
-
 
     <!-- ACTIONS -->
 
@@ -378,23 +417,24 @@ input[type="range"] {
 
     </div>
 
-
-    <!-- MESSAGE -->
-
     <p class="message" id="message">
         Robot ready.
     </p>
-
 
     <p class="note">
 
         Forward and backward operate both motors
         in the same direction.
 
+        <br>
+
         Left and right use opposite motor directions
         for pivot turning.
 
-        Press W, A, S, D to move and SPACE to stop.
+        <br>
+
+        Keyboard: W = Forward | S = Backward
+        | A = Left | D = Right | SPACE = Stop
 
     </p>
 
@@ -403,101 +443,58 @@ input[type="range"] {
 
 <script>
 
-// ==================================
+// ==========================================
 // API CONFIGURATION
-// ==================================
+// ==========================================
 
 const API = "/api";
 
 
-// ==================================
+// ==========================================
 // MOTOR VARIABLES
-// ==================================
+// ==========================================
 
 let movement = "stop";
 
-let motorSpeed = 40;
-
-let leftCommand = 0;
-let rightCommand = 0;
-
-let lastCommandAt = 0;
+let speedA = 70;
+let speedB = 70;
 
 let requestSequence = 0;
 
 
-// ==================================
-// CALCULATE MOTOR SPEEDS
-// ==================================
+// ==========================================
+// DOM ELEMENTS
+// ==========================================
 
-function getMotorSpeeds() {
-
-    switch (movement) {
-
-        case "forward":
-
-            return [
-                motorSpeed,
-                motorSpeed
-            ];
+const message = document.getElementById("message");
 
 
-        case "backward":
-
-            return [
-                -motorSpeed,
-                -motorSpeed
-            ];
-
-
-        case "left":
-
-            return [
-                -motorSpeed,
-                motorSpeed
-            ];
-
-
-        case "right":
-
-            return [
-                motorSpeed,
-                -motorSpeed
-            ];
-
-
-        default:
-
-            return [0, 0];
-    }
-}
-
-
-// ==================================
-// UPDATE DASHBOARD
-// ==================================
+// ==========================================
+// UPDATE SPEED DISPLAY
+// ==========================================
 
 function updateDisplay() {
 
-    document.getElementById("speedSlider").value =
-        motorSpeed;
+    document.getElementById("speedASlider").value = speedA;
+    document.getElementById("speedBSlider").value = speedB;
 
-    document.getElementById("speedLabel").textContent =
-        motorSpeed + "%";
+    document.getElementById("speedALabel").textContent =
+        speedA + "%";
 
-    document.getElementById("speedNumber").textContent =
-        motorSpeed + "%";
+    document.getElementById("speedBLabel").textContent =
+        speedB + "%";
 
+    document.getElementById("speedANumber").textContent =
+        speedA + "%";
 
-    document.getElementById("leftStatus").textContent =
-        (leftCommand > 0 ? "+" : "") +
-        leftCommand + "%";
+    document.getElementById("speedBNumber").textContent =
+        speedB + "%";
 
+    document.getElementById("motorAStatus").textContent =
+        (movement === "stop" ? 0 : speedA) + "%";
 
-    document.getElementById("rightStatus").textContent =
-        (rightCommand > 0 ? "+" : "") +
-        rightCommand + "%";
-
+    document.getElementById("motorBStatus").textContent =
+        (movement === "stop" ? 0 : speedB) + "%";
 
     const directions = [
         "forward",
@@ -506,13 +503,12 @@ function updateDisplay() {
         "right"
     ];
 
+    directions.forEach(direction => {
 
-    directions.forEach(name => {
-
-        document.getElementById(name + "Btn")
+        document.getElementById(direction + "Btn")
             .classList.toggle(
                 "active",
-                movement === name
+                movement === direction
             );
 
     });
@@ -520,20 +516,25 @@ function updateDisplay() {
 }
 
 
-// ==================================
+// ==========================================
 // SEND COMMAND TO FLASK
-// ==================================
+// ==========================================
 
-async function sendCommand(left, right) {
+async function sendCommand() {
 
     const sequence = ++requestSequence;
 
-    lastCommandAt = Date.now();
-
-    leftCommand = left;
-    rightCommand = right;
-
     updateDisplay();
+
+    const command = {
+
+        direction: movement,
+
+        speedA: movement === "stop" ? 0 : speedA,
+
+        speedB: movement === "stop" ? 0 : speedB
+
+    };
 
     try {
 
@@ -545,31 +546,20 @@ async function sendCommand(left, right) {
                 "Content-Type": "application/json"
             },
 
-            body: JSON.stringify({
-
-                left_speed: left,
-                right_speed: right
-
-            })
+            body: JSON.stringify(command)
 
         });
-
 
         const data = await response.json();
 
         if (!response.ok) {
-
-            throw new Error(
-                data.message || "Command rejected"
-            );
-
+            throw new Error(data.message || "Command rejected");
         }
-
 
         if (sequence === requestSequence) {
 
-            document.getElementById("message").textContent =
-                `Command sent: Left ${left}% | Right ${right}%`;
+            message.textContent =
+                `Sent: ${movement.toUpperCase()} | A: ${command.speedA}% | B: ${command.speedB}%`;
 
         }
 
@@ -579,98 +569,135 @@ async function sendCommand(left, right) {
 
         if (sequence === requestSequence) {
 
-            document.getElementById("message").textContent =
+            message.textContent =
                 "Could not send command to Flask!";
 
         }
 
-        console.error(error);
+        console.error("Motor API Error:", error);
 
     }
 
 }
 
 
-// ==================================
+// ==========================================
 // MOVEMENT CONTROL
-// ==================================
+// ==========================================
 
 function chooseMovement(direction) {
 
     movement = direction;
 
-    const [left, right] = getMotorSpeeds();
-
-    sendCommand(left, right);
+    sendCommand();
 
 }
 
 
-// ==================================
+// ==========================================
 // STOP ROBOT
-// ==================================
+// ==========================================
 
 function stopRobot() {
 
     movement = "stop";
 
-    sendCommand(0, 0);
+    sendCommand();
 
 }
 
 
-// ==================================
-// APPLY CURRENT SPEED
-// ==================================
+// ==========================================
+// APPLY SPEED
+// ==========================================
 
 function applyMovement() {
 
     if (movement === "stop") {
 
-        document.getElementById("message").textContent =
-            "Choose a movement direction first.";
+        message.textContent =
+            "Choose a direction first.";
 
         return;
 
     }
 
-    const [left, right] = getMotorSpeeds();
-
-    sendCommand(left, right);
+    sendCommand();
 
 }
 
 
-// ==================================
-// SPEED CONTROL
-// ==================================
+// ==========================================
+// INDEPENDENT SPEED CONTROL
+// ==========================================
 
-function setSpeed(value) {
+function setSpeedA(value) {
 
-    motorSpeed = Number(value);
+    speedA = Number(value);
 
     updateDisplay();
 
     if (movement !== "stop") {
-
-        applyMovement();
-
+        sendCommand();
     }
 
 }
 
 
-document.getElementById("speedSlider")
+function setSpeedB(value) {
+
+    speedB = Number(value);
+
+    updateDisplay();
+
+    if (movement !== "stop") {
+        sendCommand();
+    }
+
+}
+
+
+// ==========================================
+// BOTH SPEEDS
+// ==========================================
+
+function setBothSpeeds(value) {
+
+    speedA = Number(value);
+    speedB = Number(value);
+
+    updateDisplay();
+
+    if (movement !== "stop") {
+        sendCommand();
+    }
+
+}
+
+
+// ==========================================
+// SLIDER EVENTS
+// ==========================================
+
+document.getElementById("speedASlider")
     .addEventListener("input", event => {
 
-        setSpeed(event.target.value);
+        setSpeedA(event.target.value);
 
     });
 
 
-// ==================================
+document.getElementById("speedBSlider")
+    .addEventListener("input", event => {
+
+        setSpeedB(event.target.value);
+
+    });
+
+
+// ==========================================
 // KEYBOARD CONTROL
-// ==================================
+// ==========================================
 
 document.addEventListener("keydown", event => {
 
@@ -709,9 +736,9 @@ document.addEventListener("keydown", event => {
 });
 
 
-// ==================================
-// CHECK NODEMCU CONNECTION
-// ==================================
+// ==========================================
+// NODEMCU CONNECTION STATUS
+// ==========================================
 
 async function checkStatus() {
 
@@ -723,9 +750,7 @@ async function checkStatus() {
         );
 
         if (!response.ok) {
-
             throw new Error("Status request failed");
-
         }
 
         const data = await response.json();
@@ -733,8 +758,7 @@ async function checkStatus() {
         const connection =
             document.getElementById("connection");
 
-
-        if (data.wifi_connected) {
+        if (data.nodemcu_connected) {
 
             connection.textContent =
                 "● NodeMCU Connected";
@@ -752,20 +776,6 @@ async function checkStatus() {
 
         }
 
-
-        // Update speeds when no recent local command
-        if (Date.now() - lastCommandAt > 1200) {
-
-            leftCommand =
-                Number(data.left_speed) || 0;
-
-            rightCommand =
-                Number(data.right_speed) || 0;
-
-            updateDisplay();
-
-        }
-
     }
 
     catch (error) {
@@ -778,14 +788,16 @@ async function checkStatus() {
 
         connection.classList.add("offline");
 
+        console.error(error);
+
     }
 
 }
 
 
-// ==================================
-// INITIALIZE
-// ==================================
+// ==========================================
+// INITIALIZATION
+// ==========================================
 
 updateDisplay();
 
